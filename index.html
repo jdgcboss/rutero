@@ -344,7 +344,10 @@ function clientHTML(c) {
           <summary class="min-h-[48px] flex items-center justify-center bg-slate-50 text-slate-700 text-base font-bold cursor-pointer select-none">🧾 Ver todas las líneas (${items.length})</summary>
           <ul class="p-3 bg-white">${lines}</ul>
         </details>
-        <button data-copy="${esc(c.solic)}|${esc(ped)}" class="mt-3 w-full min-h-[52px] bg-green-600 active:bg-green-700 text-white text-lg font-bold rounded-2xl">📋 Copiar reporte</button>
+        <div class="grid grid-cols-2 gap-2 mt-3">
+          <button data-copy="${esc(c.solic)}|${esc(ped)}" class="min-h-[56px] bg-slate-900 active:bg-slate-700 text-white text-base font-extrabold rounded-2xl transition-colors"><span class="block text-xl leading-none">📋</span>Copiar reporte</button>
+          <button data-wa="${esc(c.solic)}|${esc(ped)}" class="min-h-[56px] bg-green-600 active:bg-green-700 text-white text-base font-extrabold rounded-2xl"><span class="block text-xl leading-none">💬</span>Enviar WhatsApp</button>
+        </div>
       </div></div>`;
   }
   return html + '</div></article>';
@@ -395,10 +398,20 @@ function toast(m) {
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 1800);
 }
 $('list').addEventListener('click', async e => {
-  const b = e.target.closest('[data-copy]'); if (!b) return;
-  const i = b.dataset.copy.indexOf('|');
-  const ok = await copyText(reportText(b.dataset.copy.slice(0, i), b.dataset.copy.slice(i + 1)));
-  toast(ok ? '✅ Reporte copiado' : '❌ No se pudo copiar');
+  const b = e.target.closest('[data-copy],[data-wa]'); if (!b) return;
+  const v = b.dataset.copy ?? b.dataset.wa, i = v.indexOf('|');
+  const text = reportText(v.slice(0, i), v.slice(i + 1));
+  if (b.dataset.wa !== undefined) { // abre WhatsApp con el texto listo
+    if (navigator.vibrate) navigator.vibrate(15);
+    window.location.href = 'https://wa.me/?text=' + encodeURIComponent(text);
+    return;
+  }
+  const ok = await copyText(text);
+  if (navigator.vibrate) navigator.vibrate(15);
+  const old = b.innerHTML, oldCls = b.className;
+  b.className = oldCls.replace('bg-slate-900', ok ? 'bg-emerald-600' : 'bg-red-600');
+  b.innerHTML = ok ? '<span class="block text-xl leading-none">✅</span>¡Copiado!' : '<span class="block text-xl leading-none">❌</span>No se pudo';
+  setTimeout(() => { b.className = oldCls; b.innerHTML = old; }, 1800);
 });
 
 window.addEventListener('scroll', () => $('topBtn').classList.toggle('hidden', window.scrollY < 900), { passive: true });
