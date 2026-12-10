@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Rutero</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rutero">
+<meta name="theme-color" content="#0f172a">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" id="touchIcon" href="">
+<link rel="icon" id="favIcon" href="">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  html,body{-webkit-text-size-adjust:100%;overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
+  input,select,textarea{font-size:16px!important}
+  body{background:#0f172a;color:#0f172a;-webkit-touch-callout:none}
+  .selectable{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+  .chips{scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .chips::-webkit-scrollbar{display:none}
+  .safe-top{padding-top:max(env(safe-area-inset-top),8px)}
+  .safe-bottom{padding-bottom:max(env(safe-area-inset-bottom),16px)}
+  .safe-x{padding-left:max(env(safe-area-inset-left),12px);padding-right:max(env(safe-area-inset-right),12px)}
+  button,label.btn{touch-action:manipulation}
+  button:active,label.btn:active{transform:scale(.97)}
+</style>
+</head>
+<body class="min-h-screen bg-slate-900 font-sans antialiased">
+
+<!-- Pantalla de carga -->
+<section id="loadView" class="min-h-screen flex flex-col items-center justify-center px-6 safe-top safe-bottom text-center text-white">
+  <div class="text-6xl mb-4">🚚</div>
+  <h1 class="text-3xl font-extrabold mb-2">Rutero</h1>
+  <p class="text-slate-300 mb-8 text-base">Carga tu archivo de Excel (.xlsx, .xls o .csv) desde Archivos o WhatsApp.</p>
+  <label class="btn w-full max-w-sm min-h-[52px] flex items-center justify-center bg-emerald-500 active:bg-emerald-600 text-white text-lg font-bold rounded-2xl shadow-lg cursor-pointer px-4">
+    📂 Cargar rutero
+    <input id="fileInputMain" type="file" accept=".xlsx,.xls,.csv" class="hidden">
+  </label>
+  <p id="loadMsg" class="mt-5 text-amber-300 text-base min-h-[24px]"></p>
+</section>
+
+<!-- Vista principal -->
+<section id="mainView" class="hidden">
+  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-700 safe-top safe-x pb-2">
+    <div class="flex items-center gap-2">
+      <div class="relative flex-1">
+        <input id="q" type="text" inputmode="text" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+          placeholder="Solic., pedido, entrega, nombre, placa, RR"
+          class="w-full h-[52px] rounded-2xl bg-white text-slate-900 text-base pl-4 pr-14 outline-none focus:ring-4 focus:ring-emerald-400 appearance-none">
+        <button id="clearBtn" aria-label="Limpiar" class="hidden absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 rounded-xl bg-slate-200 active:bg-slate-300 text-slate-700 text-2xl font-bold leading-none">✕</button>
+      </div>
+      <button id="kbBtn" aria-label="Cambiar teclado" class="shrink-0 h-[52px] w-[60px] rounded-2xl bg-slate-700 active:bg-slate-600 text-white text-base font-bold">123</button>
+    </div>
+    <div id="chips" class="chips flex gap-2 overflow-x-auto mt-2 -mx-1 px-1 pb-1"></div>
+    <div class="flex items-center justify-between mt-1 gap-2">
+      <div id="summary" class="text-slate-300 text-sm truncate"></div>
+      <label class="btn shrink-0 min-h-[44px] px-3 flex items-center bg-slate-700 active:bg-slate-600 text-white text-sm font-semibold rounded-xl cursor-pointer">
+        📂 Cargar nuevo rutero
+        <input id="fileInputNew" type="file" accept=".xlsx,.xls,.csv" class="hidden">
+      </label>
+    </div>
+  </header>
+
+  <main id="list" class="safe-x pt-3 pb-24 space-y-4"></main>
+  <div id="sentinel" class="h-10"></div>
+  <div id="empty" class="hidden text-center text-slate-300 py-16 px-6 text-lg">Sin resultados</div>
+</section>
+
+<div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-8 z-50 hidden bg-black text-white text-base font-semibold px-5 py-3 rounded-2xl shadow-xl"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- Utilidades ---------- */
+const $ = id => document.getElementById(id);
+const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const keyOf = s => norm(s).replace(/[^a-z0-9]/g, '');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cell = v => {
+  if (v == null) return '';
+  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(+v.toFixed(3));
+  return String(v).trim();
+};
+
+/* ---------- Icono generado (apple-touch-icon) ---------- */
+try {
+  const c = document.createElement('canvas'); c.width = c.height = 180;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0f172a'; g.fillRect(0, 0, 180, 180);
+  g.fillStyle = '#10b981'; g.beginPath(); g.arc(90, 90, 66, 0, 7); g.fill();
+  g.font = '80px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('🚚', 90, 96);
+  const url = c.toDataURL('image/png');
+  $('touchIcon').href = url; $('favIcon').href = url;
+} catch (e) {}
+
+/* ---------- IndexedDB ---------- */
+const DB = 'rutero-db', STORE = 'kv';
+const idb = () => new Promise((res, rej) => {
+  const r = indexedDB.open(DB, 1);
+  r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+  r.onsuccess = () => res(r.result);
+  r.onerror = () => rej(r.error);
+});
+const idbSet = async (k, v) => { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); };
+const idbGet = async k => { const db = await idb(); return new Promise((res, rej) => { const r = db.transaction(STORE).objectStore(STORE).get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); };
+
+/* ---------- Estado ---------- */
+let rows = [];            // filas normalizadas
+let clients = [];         // [{solic, rows[], pedidosAll}]
+let clientMap = new Map();
+let statusFilter = 'ALL'; // ALL | EN PISO | EN RUTA | NOONTIME
+let query = '';
+let filtered = [];
+let shown = 0;
+const PAGE = 30;
+
+/* ---------- Lectura de Excel ---------- */
+const FIELDS = {
+  transporte: ['transporte'], solic: ['solic'], nombre: ['nombre'], establecimiento: ['establecimiento'],
+  calle: ['calle'], pedido: ['pedido'], entrega: ['entrega'], material: ['material'],
+  prod: ['denominacion1', 'denominacion_1'], cant: ['cant'], um: ['um'], tel1: ['telefono1'],
+  placa: ['placa'], rr: ['rr'], tel2: ['telefono'], status: ['status'], ontime: ['ontime'], cashless: ['cashless']
+};
+
+function parseWorkbook(buf) {
+  const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+  // encontrar fila de encabezados (contiene "Solic.")
+  let hi = aoa.findIndex(r => r.some(c => keyOf(c) === 'solic'));
+  if (hi < 0) throw new Error('No se encontró la columna "Solic." en el archivo.');
+  // encabezados con trim; duplicados -> Nombre.1 (estilo pandas)
+  const seen = {}, heads = aoa[hi].map(h => {
+    const t = String(h ?? '').trim();
+    const n = seen[t] = (seen[t] ?? -1) + 1;
+    return keyOf(n ? `${t}.${n}` : t);
+  });
+  const idx = {};
+  for (const f in FIELDS) idx[f] = heads.findIndex(h => FIELDS[f].includes(h));
+  if (idx.prod < 0) { // fallback: segunda columna "Denominación"
+    const d = heads.map((h, i) => h.startsWith('denominacion') ? i : -1).filter(i => i >= 0);
+    idx.prod = d.length > 1 ? d[d.length - 1] : -1;
+  }
+  const out = [];
+  for (let i = hi + 1; i < aoa.length; i++) {
+    const r = aoa[i];
+    const g = f => idx[f] >= 0 ? cell(r[idx[f]]) : '';
+    const solic = g('solic');
+    if (!solic && !g('pedido')) continue;
+    const o = {};
+    for (const f in FIELDS) o[f] = g(f);
+    o.tel = o.tel1 || o.tel2;
+    out.push(o);
+  }
+  diag = 'Columnas detectadas: ' + Object.keys(idx).map(f => f + '=' + (idx[f] < 0 ? 'NO' : 'ok')).join(', ') + '. Ejemplos Solic.: ' + out.slice(0, 5).map(r => '[' + r.solic + ']').join(' ');
+  return out;
+}
+
+function build(data) {
+  rows = data;
+  clientMap = new Map();
+  for (const r of rows) {
+    r._h = norm([r.solic, r.pedido, r.entrega, r.nombre, r.establecimiento, r.placa, r.rr].join(' | ')); r._h += ' ' + r._h.replace(/[^a-z0-9 ]/g, '');
+    r._s = norm(r.status);
+    r._late = /(^|\b)no\b/.test(norm(r.ontime)) ;
+    let c = clientMap.get(r.solic);
+    if (!c) clientMap.set(r.solic, c = { solic: r.solic, rows: [], peds: new Set() });
+    c.rows.push(r);
+    if (r.pedido) c.peds.add(r.pedido);
+  }
+  clients = [...clientMap.values()];
+}
+
+/* ---------- Filtrado ---------- */
+function rowPassesChip(r) {
+  if (statusFilter === 'ALL') return true;
+  if (statusFilter === 'NOONTIME') return r._late;
+  return r._s === norm(statusFilter);
+}
+function applyFilter() {
+  const toks = norm(query).split(/\s+/).filter(Boolean);
+  filtered = [];
+  for (const c of clients) {
+    let hit = false;
+    for (const r of c.rows) {
+      if (!rowPassesChip(r)) continue;
+      if (toks.every(t => r._h.includes(t))) { hit = true; break; }
+    }
+    if (hit) filtered.push(c);
+  }
+  shown = 0;
+  $('list').innerHTML = '';
+  renderMore();
+  const n = filtered.length;
+  $('summary').textContent = `${n} cliente${n === 1 ? '' : 's'} · ${rows.length} filas · ${meta.name || ''}`;
+  $('empty').classList.toggle('hidden', n > 0);
+  $('empty').innerHTML = 'Sin resultados<div class="text-xs text-slate-400 mt-4 selectable">' + esc(diag) + '</div>';
+  window.scrollTo(0, 0);
+}
+
+/* ---------- Render ---------- */
+function statusStyle(s) {
+  const n = norm(s);
+  if (n === 'en ruta') return 'bg-emerald-500 text-white';
+  if (n === 'en piso') return 'bg-red-600 text-white';
+  if (!n) return 'bg-slate-500 text-white';
+  return 'bg-amber-400 text-slate-900';
+}
+
+function totals(items) {
+  const m = new Map();
+  for (const r of items) {
+    const name = r.prod || r.material;
+    const k = norm(name).replace(/\s+/g, ' ') + '|' + norm(r.um);
+    const n = parseFloat(String(r.cant).replace(',', '.')) || 0;
+    const e = m.get(k);
+    if (e) e.n += n; else m.set(k, { name: name.replace(/\s+/g, ' '), um: r.um, n });
+  }
+  return [...m.values()];
+}
+const fmtN = n => Number.isInteger(n) ? String(n) : String(+n.toFixed(2));
+
+function clientHTML(c) {
+  const toks = norm(query).split(/\s+/).filter(Boolean);
+  const visible = c.rows.filter(rowPassesChip);
+  // agrupar por pedido
+  const orders = new Map();
+  for (const r of visible) {
+    const k = r.pedido || '—';
+    if (!orders.has(k)) orders.set(k, []);
+    orders.get(k).push(r);
+  }
+  const first = c.rows[0];
+  const np = c.peds.size;
+  const tel = first.tel;
+  const telDigits = tel.replace(/[^\d+]/g, '');
+  const multi = np >= 2;
+  const badge = multi
+    ? `<span class="inline-block bg-orange-500 text-white font-extrabold text-base px-3 py-1.5 rounded-xl ring-2 ring-red-600">⚠️ ${np} PEDIDOS</span>`
+    : `<span class="inline-block bg-slate-200 text-slate-700 font-bold text-sm px-3 py-1.5 rounded-xl">${np} pedido${np === 1 ? '' : 's'}</span>`;
+
+  let html = `<article class="bg-white rounded-3xl shadow-lg overflow-hidden ${multi ? 'ring-4 ring-orange-400' : ''}">
+    <div class="p-4 selectable">
+      <div class="flex items-start justify-between gap-2 mb-2">${badge}
+        <span class="bg-slate-900 text-white font-mono font-bold text-sm px-2.5 py-1.5 rounded-xl">#${esc(c.solic)}</span></div>
+      <h2 class="text-xl font-extrabold leading-tight">${esc(first.establecimiento || first.nombre)}</h2>
+      ${first.establecimiento && first.nombre ? `<p class="text-base text-slate-700">${esc(first.nombre)}</p>` : ''}
+      ${first.calle ? `<p class="text-base text-slate-500 mt-1">📍 ${esc(first.calle)}</p>` : ''}
+      ${tel ? `<a href="tel:${esc(telDigits)}" class="mt-3 flex items-center justify-center min-h-[52px] bg-sky-600 active:bg-sky-700 text-white text-lg font-bold rounded-2xl">📞 ${esc(tel)}</a>` : ''}
+    </div>`;
+
+  for (const [ped, items] of orders) {
+    const r0 = items[0];
+    const match = toks.length && items.some(r => toks.every(t => r._h.includes(t)));
+    const late = items.some(r => r._late);
+    const ontime = items.map(r => r.ontime).find(Boolean) || '';
+    const prods = items.map(r => `<li class="flex gap-2 py-1.5 border-b border-slate-100 last:border-0">
+        <span class="shrink-0 font-bold bg-slate-100 rounded-lg px-2 py-0.5 text-sm self-start">${esc(r.cant)} ${esc(r.um)}</span>
+        <span class="text-base leading-snug">${esc(r.prod || r.material)}</span></li>`).join('');
+    html += `<div class="border-t-4 border-slate-200 ${match ? 'bg-yellow-50' : ''}">
+      <div class="${statusStyle(r0.status)} px-4 py-3 flex items-center justify-between gap-2">
+        <span class="text-xl font-black tracking-wide uppercase">${esc(r0.status || 'SIN STATUS')}</span>
+        ${late ? `<span class="bg-black text-yellow-300 text-sm font-extrabold px-2.5 py-1 rounded-lg">⏰ ${esc(ontime || 'NO ON TIME')}</span>` : ''}
+      </div>
+      <div class="p-4 selectable">
+        <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-base mb-3">
+          <div><span class="text-slate-500 text-sm">Pedido</span><br><b class="font-mono">${esc(ped)}</b></div>
+          <div><span class="text-slate-500 text-sm">Entrega</span><br><b class="font-mono">${esc(r0.entrega)}</b></div>
+          <div><span class="text-slate-500 text-sm">Placa</span><br><b>${esc(r0.placa)}</b></div>
+          <div><span class="text-slate-500 text-sm">RR</span><br><b>${esc(r0.rr)}</b></div>
+          <div class="col-span-2"><span class="text-slate-500 text-sm">Transporte</span><br><b class="font-mono">${esc(r0.transporte)}</b></div>
+        </div>
+        <ul>${prods}</ul>
+        <details class="mt-3 rounded-2xl border-2 border-sky-600 overflow-hidden">
+          <summary class="min-h-[52px] flex items-center justify-center bg-sky-50 text-sky-800 text-lg font-bold cursor-pointer select-none">📊 Detalle (totales)</summary>
+          <ul class="p-3 bg-white">${totals(items).map(t => `<li class="flex gap-2 py-1.5 border-b border-slate-100 last:border-0"><span class="shrink-0 font-black bg-sky-600 text-white rounded-lg px-2 py-0.5 text-base self-start">${fmtN(t.n)} ${esc(t.um)}</span><span class="text-base leading-snug font-semibold">${esc(t.name)}</span></li>`).join('')}</ul>
+        </details>
+        <button data-copy="${esc(c.solic)}|${esc(ped)}" class="mt-3 w-full min-h-[52px] bg-green-600 active:bg-green-700 text-white text-lg font-bold rounded-2xl">📋 Copiar reporte</button>
+      </div></div>`;
+  }
+  return html + '</article>';
+}
+
+function renderMore() {
+  if (shown >= filtered.length) return;
+  const slice = filtered.slice(shown, shown + PAGE);
+  shown += slice.length;
+  $('list').insertAdjacentHTML('beforeend', slice.map(clientHTML).join(''));
+}
+new IntersectionObserver(e => { if (e[0].isIntersecting) renderMore(); }, { rootMargin: '600px' }).observe($('sentinel'));
+
+/* ---------- Copiar reporte ---------- */
+function reportText(solic, ped) {
+  const c = clientMap.get(solic);
+  const items = c.rows.filter(r => (r.pedido || '—') === ped);
+  const r = items[0];
+  const L = [
+    '⚠️ *NOVEDAD RUTERO*',
+    `*Cliente:* ${r.solic} - ${r.establecimiento || r.nombre}`,
+    r.establecimiento && r.nombre ? `*Nombre:* ${r.nombre}` : '',
+    r.calle ? `*Dirección:* ${r.calle}` : '',
+    r.tel ? `*Tel:* ${r.tel}` : '',
+    `*Pedido:* ${r.pedido}`,
+    `*Entrega:* ${r.entrega}`,
+    `*Placa:* ${r.placa}`,
+    `*Transporte:* ${r.transporte}`,
+    `*RR:* ${r.rr}`,
+    `*Status:* ${r.status}${items.some(x => x._late) ? ' (NO ON TIME)' : ''}`,
+    '*Productos:*',
+    ...totals(items).map(t => `• ${fmtN(t.n)} ${t.um} ${t.name}`),
+    '*Novedad:* '
+  ];
+  return L.filter(Boolean).join('\n');
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+  const ta = document.createElement('textarea');
+  ta.value = t; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(ta); ta.focus(); ta.setSelectionRange(0, t.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+  ta.remove(); return ok;
+}
+let toastT;
+function toast(m) {
+  const t = $('toast'); t.textContent = m; t.classList.remove('hidden');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 1800);
+}
+$('list').addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  const i = b.dataset.copy.indexOf('|');
+  const ok = await copyText(reportText(b.dataset.copy.slice(0, i), b.dataset.copy.slice(i + 1)));
+  toast(ok ? '✅ Reporte copiado' : '❌ No se pudo copiar');
+});
+
+/* ---------- Chips ---------- */
+const CHIPS = [['ALL', 'Todos'], ['EN PISO', 'EN PISO'], ['EN RUTA', 'EN RUTA'], ['NOONTIME', 'NO ON TIME']];
+const chipCls = (on, k) => 'shrink-0 min-h-[44px] px-4 rounded-full text-base font-bold whitespace-nowrap ' +
+  (on ? (k === 'EN RUTA' ? 'bg-emerald-500 text-white' : k === 'EN PISO' ? 'bg-red-600 text-white' : k === 'NOONTIME' ? 'bg-yellow-300 text-slate-900' : 'bg-white text-slate-900')
+      : 'bg-slate-700 text-slate-100');
+function renderChips() {
+  $('chips').innerHTML = CHIPS.map(([k, l]) => `<button data-chip="${k}" class="${chipCls(statusFilter === k, k)}">${l}</button>`).join('');
+}
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('[data-chip]'); if (!b) return;
+  statusFilter = b.dataset.chip; renderChips(); applyFilter();
+});
+
+/* ---------- Buscador ---------- */
+let deb;
+const q = $('q');
+q.addEventListener('input', () => {
+  $('clearBtn').classList.toggle('hidden', !q.value);
+  clearTimeout(deb);
+  deb = setTimeout(() => { query = q.value; applyFilter(); }, 180);
+});
+q.addEventListener('keydown', e => { if (e.key === 'Enter') q.blur(); });
+$('clearBtn').addEventListener('click', () => {
+  q.value = ''; query = ''; $('clearBtn').classList.add('hidden'); applyFilter(); q.focus();
+});
+$('kbBtn').addEventListener('click', () => {
+  const num = q.inputMode !== 'numeric';
+  q.inputMode = num ? 'numeric' : 'text';
+  $('kbBtn').textContent = num ? 'ABC' : '123';
+  q.blur(); setTimeout(() => q.focus(), 50);
+});
+
+/* ---------- Carga de archivo ---------- */
+let meta = {}, diag = '';
+async function loadFile(file) {
+  if (!file) return;
+  $('loadMsg').textContent = '⏳ Procesando archivo…';
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    const buf = await file.arrayBuffer();
+    const data = parseWorkbook(buf);
+    if (!data.length) throw new Error('El archivo no tiene filas de datos.');
+    meta = { name: file.name, at: Date.now() };
+    try { await idbSet('rutero', { buf, name: file.name, at: meta.at }); } catch (e) { console.warn('No se pudo guardar', e); }
+    start(data);
+  } catch (err) {
+    $('loadMsg').textContent = '❌ ' + err.message;
+    toast('Error al leer el archivo');
+  }
+}
+['fileInputMain', 'fileInputNew'].forEach(id => $(id).addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = ''; loadFile(f);
+}));
+
+function start(data) {
+  build(data);
+  statusFilter = 'ALL'; query = ''; q.value = ''; $('clearBtn').classList.add('hidden');
+  $('loadView').classList.add('hidden');
+  $('mainView').classList.remove('hidden');
+  document.body.style.background = '#0f172a';
+  renderChips(); applyFilter();
+}
+
+/* ---------- Arranque: restaurar último archivo ---------- */
+(async () => {
+  try {
+    const saved = await idbGet('rutero');
+    if (saved && saved.buf) {
+      meta = { name: saved.name, at: saved.at };
+      start(parseWorkbook(saved.buf));
+    }
+  } catch (e) { console.warn(e); }
+})();
+})();
+</script>
+</body>
+</html>
