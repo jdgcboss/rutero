@@ -74,7 +74,7 @@
       <button id="kbBtn" aria-label="Cambiar teclado" class="shrink-0 h-[52px] w-[56px] rounded-2xl bg-slate-700 active:bg-slate-600 text-white leading-none transition-colors"><span id="kbLbl" class="block text-base font-extrabold">123</span><span class="block text-[10px] font-semibold opacity-70 mt-0.5">teclado</span></button>
       <button id="menuBtn" aria-label="Menú" class="shrink-0 h-[52px] w-[52px] rounded-2xl bg-slate-700 active:bg-slate-600 text-white flex items-center justify-center"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
-    <div id="chips" class="grid grid-cols-4 gap-1.5 mt-2"></div>
+    <div id="chips" class="grid grid-cols-4 gap-1.5 mt-2.5"></div>
     <div id="summary" class="text-slate-400 text-xs mt-1.5 truncate"></div>
   </header>
 
@@ -427,11 +427,19 @@ $('empty').addEventListener('click', e => {
 
 /* ---------- Chips ---------- */
 const CHIPS = [['ALL', 'Todos'], ['EN PISO', 'EN PISO'], ['EN RUTA', 'EN RUTA'], ['NOONTIME', 'NO ON TIME']];
-const chipCls = (on, k) => 'min-h-[44px] px-1 rounded-xl text-[13px] leading-tight font-extrabold text-center flex items-center justify-center ' +
-  (on ? (k === 'EN RUTA' ? 'bg-emerald-500 text-white' : k === 'EN PISO' ? 'bg-red-600 text-white' : k === 'NOONTIME' ? 'bg-yellow-300 text-slate-900' : 'bg-white text-slate-900')
-      : 'bg-slate-700 text-slate-100');
+const CHIP_UI = {
+  ALL:      { dot: 'bg-slate-300',  on: 'bg-white text-slate-900' },
+  'EN PISO':{ dot: 'bg-red-500',    on: 'bg-red-600 text-white' },
+  'EN RUTA':{ dot: 'bg-emerald-400',on: 'bg-emerald-500 text-white' },
+  NOONTIME: { dot: 'bg-yellow-300', on: 'bg-yellow-300 text-slate-900' }
+};
 function renderChips() {
-  $('chips').innerHTML = CHIPS.map(([k, l]) => `<button data-chip="${k}" class="${chipCls(statusFilter === k, k)} flex-col"><span>${l}</span><span class="text-[11px] font-semibold opacity-70">${counts[k] ?? 0}</span></button>`).join('');
+  $('chips').innerHTML = CHIPS.map(([k, l]) => {
+    const on = statusFilter === k, u = CHIP_UI[k];
+    return `<button data-chip="${k}" aria-pressed="${on}" class="min-h-[54px] px-1 rounded-2xl flex flex-col items-center justify-center leading-none transition ${on ? u.on + ' shadow-lg ring-2 ring-white/80 scale-[1.03]' : 'bg-slate-800 border border-slate-600 text-slate-200'}">
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full ${on ? 'bg-current opacity-60' : u.dot}"></span><span class="text-lg font-black">${counts[k] ?? 0}</span></span>
+      <span class="text-[11px] font-extrabold mt-1 whitespace-nowrap">${l}</span></button>`;
+  }).join('');
 }
 $('chips').addEventListener('click', e => {
   const b = e.target.closest('[data-chip]'); if (!b) return;
