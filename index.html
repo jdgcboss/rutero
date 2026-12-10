@@ -55,7 +55,7 @@
       <button id="kbBtn" aria-label="Cambiar teclado" class="shrink-0 h-[52px] w-[52px] rounded-2xl bg-slate-700 active:bg-slate-600 text-white text-base font-bold">123</button>
       <button id="menuBtn" aria-label="Menú" class="shrink-0 h-[52px] w-[52px] rounded-2xl bg-slate-700 active:bg-slate-600 text-white text-2xl font-bold">☰</button>
     </div>
-    <div id="chips" class="chips flex gap-2 overflow-x-auto mt-2 -mx-1 px-1"></div>
+    <div id="chips" class="grid grid-cols-4 gap-1.5 mt-2"></div>
     <div id="summary" class="text-slate-400 text-xs mt-1.5 truncate"></div>
   </header>
 
@@ -361,7 +361,7 @@ $('list').addEventListener('click', async e => {
 
 /* ---------- Chips ---------- */
 const CHIPS = [['ALL', 'Todos'], ['EN PISO', 'EN PISO'], ['EN RUTA', 'EN RUTA'], ['NOONTIME', 'NO ON TIME']];
-const chipCls = (on, k) => 'shrink-0 min-h-[44px] px-4 rounded-full text-base font-bold whitespace-nowrap ' +
+const chipCls = (on, k) => 'min-h-[44px] px-1 rounded-xl text-[13px] leading-tight font-extrabold text-center flex items-center justify-center ' +
   (on ? (k === 'EN RUTA' ? 'bg-emerald-500 text-white' : k === 'EN PISO' ? 'bg-red-600 text-white' : k === 'NOONTIME' ? 'bg-yellow-300 text-slate-900' : 'bg-white text-slate-900')
       : 'bg-slate-700 text-slate-100');
 function renderChips() {
