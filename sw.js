@@ -1,4 +1,4 @@
-const V='rutero-v3';
+const V='rutero-v4';
 const CORE=['./','index.html','manifest.json','icon-180.png','icon-192.png','icon-512.png'];
 const LIBS=['https://cdn.tailwindcss.com','https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'];
 self.addEventListener('install',e=>{e.waitUntil((async()=>{const c=await caches.open(V);await c.addAll(CORE).catch(()=>{});for(const u of LIBS){try{await c.add(u)}catch(_){}}self.skipWaiting()})())});

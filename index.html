@@ -314,8 +314,12 @@ function clientHTML(c) {
     const match = toks.length && items.some(r => toks.every(t => r._h.includes(t)));
     const late = items.some(r => r._late);
     const ontime = items.map(r => r.ontime).find(Boolean) || '';
-    const tile = (l, v, extra = '') => `<div class="bg-slate-100 rounded-xl px-3 py-2 ${extra}"><div class="text-[11px] uppercase tracking-wide text-slate-500 font-semibold">${l}</div><div class="text-base font-bold break-words">${esc(v) || '—'}</div></div>`;
-    const prods = items.map(r => `<li class="flex gap-2 py-1.5 border-b border-slate-100 last:border-0">
+    const tot = totals(items).sort((a, b) => b.n - a.n);
+    const byUm = {};
+    for (const t of tot) byUm[t.um || '—'] = (byUm[t.um || '—'] || 0) + t.n;
+    const umChips = Object.entries(byUm).map(([u, n]) => `<span class="bg-slate-900 text-white font-extrabold text-sm px-2.5 py-1 rounded-lg">${fmtN(n)} ${esc(u)}</span>`).join('');
+    const tile = (l, v) => `<div class="bg-slate-100 rounded-xl px-3 py-2 min-w-0"><div class="text-[11px] uppercase tracking-wide text-slate-500 font-semibold">${l}</div><div class="text-base font-bold break-words">${esc(v) || '—'}</div></div>`;
+    const lines = items.map(r => `<li class="flex gap-2 py-1.5 border-b border-slate-100 last:border-0">
         <span class="shrink-0 font-bold bg-slate-100 rounded-lg px-2 py-0.5 text-sm self-start">${esc(r.cant)} ${esc(r.um)}</span>
         <span class="text-[15px] leading-snug">${esc(r.prod || r.material)}</span></li>`).join('');
     html += `<div class="bg-white rounded-2xl overflow-hidden shadow ${match ? 'ring-4 ring-yellow-400' : ''}">
@@ -324,16 +328,21 @@ function clientHTML(c) {
         ${late ? `<span class="bg-black text-yellow-300 text-sm font-extrabold px-2.5 py-1 rounded-lg">⏰ ${esc(ontime || 'NO ON TIME')}</span>` : ''}
       </div>
       <div class="p-3 selectable">
-        <div class="text-sm text-slate-500 font-semibold">Pedido</div>
-        <div class="text-2xl font-black font-mono tracking-tight mb-2">${esc(ped)}</div>
-        <div class="grid grid-cols-2 gap-2 mb-3">
-          ${tile('Entrega', r0.entrega)}${tile('Placa', r0.placa)}${tile('RR', r0.rr)}${tile('Transporte', r0.transporte)}
+        <div class="flex items-end justify-between gap-2 mb-3">
+          <div class="min-w-0"><div class="text-[11px] uppercase tracking-wide text-slate-500 font-semibold">Pedido</div>
+            <div class="text-2xl font-black font-mono tracking-tight leading-none">${esc(ped)}</div></div>
+          <div class="flex flex-wrap gap-1 justify-end">${umChips}</div>
         </div>
-        <div class="text-sm font-bold text-slate-500 mb-1">Productos (${items.length})</div>
-        <ul>${prods}</ul>
-        <details class="mt-3 rounded-2xl border-2 border-sky-600 overflow-hidden">
-          <summary class="min-h-[52px] flex items-center justify-center bg-sky-50 text-sky-800 text-lg font-bold cursor-pointer select-none">📊 Detalle (totales)</summary>
-          <ul class="p-3 bg-white">${totals(items).map(t => `<li class="flex gap-2 py-1.5 border-b border-slate-100 last:border-0"><span class="shrink-0 font-black bg-sky-600 text-white rounded-lg px-2 py-0.5 text-base self-start">${fmtN(t.n)} ${esc(t.um)}</span><span class="text-base leading-snug font-semibold">${esc(t.name)}</span></li>`).join('')}</ul>
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          ${tile('Entrega', r0.entrega)}
+          <div class="bg-yellow-300 border-2 border-slate-900 rounded-xl px-3 py-2 min-w-0"><div class="text-[11px] uppercase tracking-wide text-slate-700 font-semibold">Placa</div><div class="text-lg font-black font-mono tracking-widest break-words">${esc(r0.placa) || '—'}</div></div>
+          ${tile('RR', r0.rr)}${tile('Transporte', r0.transporte)}
+        </div>
+        <div class="text-sm font-extrabold text-slate-700 mb-1">📦 Resumen del pedido</div>
+        <ul class="rounded-xl bg-sky-50 border border-sky-200 px-3 py-1">${tot.map(t => `<li class="flex gap-2 py-2 border-b border-sky-100 last:border-0 items-start"><span class="shrink-0 min-w-[64px] text-center font-black bg-sky-600 text-white rounded-lg px-2 py-0.5 text-base">${fmtN(t.n)} ${esc(t.um)}</span><span class="text-[15px] leading-snug font-semibold">${esc(t.name)}</span></li>`).join('')}</ul>
+        <details class="mt-3 rounded-xl border border-slate-300 overflow-hidden">
+          <summary class="min-h-[48px] flex items-center justify-center bg-slate-50 text-slate-700 text-base font-bold cursor-pointer select-none">🧾 Ver todas las líneas (${items.length})</summary>
+          <ul class="p-3 bg-white">${lines}</ul>
         </details>
         <button data-copy="${esc(c.solic)}|${esc(ped)}" class="mt-3 w-full min-h-[52px] bg-green-600 active:bg-green-700 text-white text-lg font-bold rounded-2xl">📋 Copiar reporte</button>
       </div></div>`;
