@@ -46,23 +46,33 @@
 <section id="mainView" class="hidden">
   <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-700 safe-top safe-x pb-2">
     <div class="flex items-center gap-2">
-      <div class="relative flex-1">
+      <div class="relative flex-1 min-w-0">
         <input id="q" type="text" inputmode="text" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
-          placeholder="Solic., pedido, entrega, nombre, placa, RR"
-          class="w-full h-[52px] rounded-2xl bg-white text-slate-900 text-base pl-4 pr-14 outline-none focus:ring-4 focus:ring-emerald-400 appearance-none">
-        <button id="clearBtn" aria-label="Limpiar" class="hidden absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 rounded-xl bg-slate-200 active:bg-slate-300 text-slate-700 text-2xl font-bold leading-none">✕</button>
+          placeholder="Buscar cliente, pedido, placa…"
+          class="w-full h-[52px] rounded-2xl bg-white text-slate-900 text-base pl-4 pr-12 outline-none focus:ring-4 focus:ring-emerald-400 appearance-none">
+        <button id="clearBtn" aria-label="Limpiar" class="hidden absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-200 active:bg-slate-300 text-slate-700 text-xl font-bold leading-none">✕</button>
       </div>
-      <button id="kbBtn" aria-label="Cambiar teclado" class="shrink-0 h-[52px] w-[60px] rounded-2xl bg-slate-700 active:bg-slate-600 text-white text-base font-bold">123</button>
+      <button id="kbBtn" aria-label="Cambiar teclado" class="shrink-0 h-[52px] w-[52px] rounded-2xl bg-slate-700 active:bg-slate-600 text-white text-base font-bold">123</button>
+      <button id="menuBtn" aria-label="Menú" class="shrink-0 h-[52px] w-[52px] rounded-2xl bg-slate-700 active:bg-slate-600 text-white text-2xl font-bold">☰</button>
     </div>
-    <div id="chips" class="chips flex gap-2 overflow-x-auto mt-2 -mx-1 px-1 pb-1"></div>
-    <div class="flex items-center justify-between mt-1 gap-2">
-      <div id="summary" class="text-slate-300 text-sm truncate"></div>
-      <label class="btn shrink-0 min-h-[44px] px-3 flex items-center bg-slate-700 active:bg-slate-600 text-white text-sm font-semibold rounded-xl cursor-pointer">
+    <div id="chips" class="chips flex gap-2 overflow-x-auto mt-2 -mx-1 px-1"></div>
+    <div id="summary" class="text-slate-400 text-xs mt-1.5 truncate"></div>
+  </header>
+
+  <div id="menu" class="hidden fixed inset-0 z-40 bg-black/60">
+    <div class="bg-white rounded-b-3xl p-4 safe-top safe-x space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div class="min-w-0"><div class="text-xs text-slate-500">Rutero cargado</div><div id="menuInfo" class="font-bold text-slate-900 truncate"></div></div>
+        <button id="menuClose" class="shrink-0 w-11 h-11 rounded-xl bg-slate-200 text-slate-700 text-xl font-bold">✕</button>
+      </div>
+      <label class="btn w-full min-h-[52px] flex items-center justify-center bg-emerald-500 active:bg-emerald-600 text-white text-lg font-bold rounded-2xl cursor-pointer">
         📂 Cargar nuevo rutero
         <input id="fileInputNew" type="file" accept=".xlsx,.xls,.csv" class="hidden">
       </label>
+      <button id="delBtn" class="w-full min-h-[52px] bg-red-50 active:bg-red-100 text-red-700 border-2 border-red-300 text-lg font-bold rounded-2xl">🗑️ Eliminar rutero</button>
+      <p class="text-xs text-slate-500 text-center pb-1">Eliminar borra el archivo guardado en este teléfono.</p>
     </div>
-  </header>
+  </div>
 
   <main id="list" class="safe-x pt-3 pb-24 space-y-4"></main>
   <div id="sentinel" class="h-10"></div>
@@ -107,6 +117,7 @@ const idb = () => new Promise((res, rej) => {
   r.onerror = () => rej(r.error);
 });
 const idbSet = async (k, v) => { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); };
+const idbDel = async k => { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).delete(k); t.oncomplete = res; t.onerror = () => rej(t.error); }); };
 const idbGet = async k => { const db = await idb(); return new Promise((res, rej) => { const r = db.transaction(STORE).objectStore(STORE).get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); };
 
 /* ---------- Estado ---------- */
@@ -197,7 +208,8 @@ function applyFilter() {
   $('list').innerHTML = '';
   renderMore();
   const n = filtered.length;
-  $('summary').textContent = `${n} cliente${n === 1 ? '' : 's'} · ${rows.length} filas · ${meta.name || ''}`;
+  $('summary').textContent = `${n} cliente${n === 1 ? '' : 's'} · ${rows.length} filas`;
+  $('menuInfo').textContent = meta.name || '';
   $('empty').classList.toggle('hidden', n > 0);
   $('empty').innerHTML = 'Sin resultados<div class="text-xs text-slate-400 mt-4 selectable">' + esc(diag) + '</div>';
   window.scrollTo(0, 0);
@@ -388,8 +400,21 @@ async function loadFile(file) {
   }
 }
 ['fileInputMain', 'fileInputNew'].forEach(id => $(id).addEventListener('change', e => {
-  const f = e.target.files[0]; e.target.value = ''; loadFile(f);
+  const f = e.target.files[0]; e.target.value = ''; menu.classList.add('hidden'); loadFile(f);
 }));
+
+const menu = $('menu');
+$('menuBtn').addEventListener('click', () => menu.classList.remove('hidden'));
+$('menuClose').addEventListener('click', () => menu.classList.add('hidden'));
+menu.addEventListener('click', e => { if (e.target === menu) menu.classList.add('hidden'); });
+$('delBtn').addEventListener('click', async () => {
+  if (!confirm('¿Eliminar el rutero guardado en este teléfono?')) return;
+  try { await idbDel('rutero'); } catch (e) {}
+  rows = []; clients = []; clientMap = new Map(); filtered = []; meta = {};
+  $('list').innerHTML = ''; menu.classList.add('hidden');
+  $('mainView').classList.add('hidden'); $('loadView').classList.remove('hidden');
+  $('loadMsg').textContent = '🗑️ Rutero eliminado';
+});
 
 function start(data) {
   build(data);
