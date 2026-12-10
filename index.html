@@ -32,15 +32,32 @@
 <body class="min-h-screen bg-slate-900 font-sans antialiased">
 
 <!-- Pantalla de carga -->
-<section id="loadView" class="min-h-screen flex flex-col items-center justify-center px-6 safe-top safe-bottom text-center text-white">
-  <div class="text-6xl mb-4">🚚</div>
-  <h1 class="text-3xl font-extrabold mb-2">Rutero</h1>
-  <p class="text-slate-300 mb-8 text-base">Carga tu archivo de Excel (.xlsx, .xls o .csv) desde Archivos o WhatsApp.</p>
-  <label class="btn w-full max-w-sm min-h-[52px] flex items-center justify-center bg-emerald-500 active:bg-emerald-600 text-white text-lg font-bold rounded-2xl shadow-lg cursor-pointer px-4">
-    📂 Cargar rutero
-    <input id="fileInputMain" type="file" accept=".xlsx,.xls,.csv" class="hidden">
-  </label>
-  <p id="loadMsg" class="mt-5 text-amber-300 text-base min-h-[24px]"></p>
+<section id="loadView" class="min-h-screen flex flex-col px-6 safe-top safe-bottom text-white bg-gradient-to-b from-slate-900 via-slate-900 to-emerald-950">
+  <div class="flex-1 flex flex-col items-center justify-center text-center">
+    <img src="icon-192.png" alt="" class="w-24 h-24 rounded-3xl shadow-2xl mb-5">
+    <h1 class="text-4xl font-black tracking-tight mb-2">Rutero</h1>
+    <p class="text-slate-300 text-lg mb-8 max-w-xs">Consulta tus entregas del turno, rápido y con una mano.</p>
+
+    <label id="loadBtn" class="btn w-full max-w-sm min-h-[64px] flex items-center justify-center gap-2 bg-emerald-500 active:bg-emerald-600 text-white text-xl font-extrabold rounded-2xl shadow-lg shadow-emerald-900/50 cursor-pointer px-4">
+      <span class="text-2xl">📂</span> Cargar rutero
+      <input id="fileInputMain" type="file" accept=".xlsx,.xls,.csv" class="hidden">
+    </label>
+    <p class="text-slate-400 text-sm mt-3">Excel (.xlsx, .xls) o .csv</p>
+
+    <div id="loadBusy" class="hidden mt-6 flex items-center gap-3 text-emerald-300 text-lg font-semibold">
+      <svg class="animate-spin w-6 h-6" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" opacity=".25"/><path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+      Procesando archivo…
+    </div>
+    <p id="loadMsg" class="mt-5 text-amber-300 text-base font-semibold min-h-[24px] max-w-xs"></p>
+  </div>
+
+  <div class="w-full max-w-sm mx-auto bg-white/5 border border-white/10 rounded-2xl p-4 text-left text-sm text-slate-300 space-y-2">
+    <div class="font-bold text-slate-100">¿Cómo cargarlo?</div>
+    <div><b class="text-emerald-300">1.</b> Toca <b>Cargar rutero</b>.</div>
+    <div><b class="text-emerald-300">2.</b> Elige el archivo en <b>Archivos</b> (o guárdalo desde WhatsApp primero).</div>
+    <div><b class="text-emerald-300">3.</b> Listo: queda guardado en tu teléfono para todo el turno.</div>
+    <div class="text-xs text-slate-400 pt-1">🔒 El archivo no sale de tu teléfono.</div>
+  </div>
 </section>
 
 <!-- Vista principal -->
@@ -421,7 +438,7 @@ $('kbBtn').addEventListener('click', () => {
 let meta = {}, diag = '';
 async function loadFile(file) {
   if (!file) return;
-  $('loadMsg').textContent = '⏳ Procesando archivo…';
+  $('loadMsg').textContent = ''; $('loadBusy').classList.remove('hidden'); $('loadBtn').classList.add('opacity-50', 'pointer-events-none');
   await new Promise(r => setTimeout(r, 30));
   try {
     const buf = await file.arrayBuffer();
@@ -432,6 +449,7 @@ async function loadFile(file) {
     start(data);
   } catch (err) {
     $('loadMsg').textContent = '❌ ' + err.message;
+    $('loadBusy').classList.add('hidden'); $('loadBtn').classList.remove('opacity-50', 'pointer-events-none');
     toast('Error al leer el archivo');
   }
 }
@@ -458,7 +476,7 @@ $('confirmYes').addEventListener('click', async () => {
 function start(data) {
   build(data);
   statusFilter = 'ALL'; query = ''; q.value = ''; $('clearBtn').classList.add('hidden');
-  $('loadView').classList.add('hidden');
+  $('loadView').classList.add('hidden'); $('loadBusy').classList.add('hidden'); $('loadBtn').classList.remove('opacity-50', 'pointer-events-none');
   $('mainView').classList.remove('hidden');
   document.body.style.background = '#0f172a';
   renderChips(); applyFilter();
