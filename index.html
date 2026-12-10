@@ -77,7 +77,7 @@
 
   <main id="list" class="safe-x pt-3 pb-24 space-y-4"></main>
   <div id="sentinel" class="h-10"></div>
-  <div id="empty" class="hidden text-center text-slate-300 py-16 px-6 text-lg">Sin resultados</div>
+  <div id="empty" class="hidden text-center py-16 px-6"></div>
 </section>
 
 <div id="confirmBox" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center px-6">
@@ -224,7 +224,15 @@ function applyFilter() {
   $('menuInfo').textContent = meta.name || '';
   $('menuDate').textContent = meta.at ? 'Cargado: ' + new Date(meta.at).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' }) : '';
   $('empty').classList.toggle('hidden', n > 0);
-  $('empty').innerHTML = 'Sin resultados<div class="text-xs text-slate-400 mt-4 selectable">' + esc(diag) + '</div>';
+  const chipName = (CHIPS.find(c => c[0] === statusFilter) || [])[1];
+  $('empty').innerHTML = `<div class="text-6xl mb-3">🔍</div>
+    <div class="text-xl font-extrabold text-white mb-1">Sin resultados</div>
+    <p class="text-base text-slate-400 mb-5">${query.trim() ? 'No hay nada para <b class="text-slate-200">«' + esc(query.trim()) + '»</b>' : 'No hay clientes con este filtro'}${statusFilter !== 'ALL' ? ' en <b class="text-slate-200">' + esc(chipName) + '</b>' : ''}.</p>
+    <div class="max-w-xs mx-auto space-y-3">
+      ${query.trim() ? '<button data-empty="clear" class="w-full min-h-[52px] bg-white text-slate-900 text-lg font-bold rounded-2xl">✕ Limpiar búsqueda</button>' : ''}
+      ${statusFilter !== 'ALL' ? '<button data-empty="all" class="w-full min-h-[52px] bg-slate-700 text-white text-lg font-bold rounded-2xl">Ver todos</button>' : ''}
+    </div>
+    ${query.trim() ? '<p class="text-sm text-slate-500 mt-5">Revisa el código o prueba con menos dígitos.</p>' : ''}`;
   window.scrollTo(0, 0);
 }
 
@@ -369,6 +377,13 @@ $('list').addEventListener('click', async e => {
 
 window.addEventListener('scroll', () => $('topBtn').classList.toggle('hidden', window.scrollY < 900), { passive: true });
 $('topBtn').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+$('empty').addEventListener('click', e => {
+  const b = e.target.closest('[data-empty]'); if (!b) return;
+  if (b.dataset.empty === 'clear') { q.value = ''; query = ''; $('clearBtn').classList.add('hidden'); }
+  else { statusFilter = 'ALL'; renderChips(); }
+  applyFilter();
+});
 
 /* ---------- Chips ---------- */
 const CHIPS = [['ALL', 'Todos'], ['EN PISO', 'EN PISO'], ['EN RUTA', 'EN RUTA'], ['NOONTIME', 'NO ON TIME']];
