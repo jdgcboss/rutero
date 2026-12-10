@@ -79,6 +79,16 @@
   <div id="empty" class="hidden text-center text-slate-300 py-16 px-6 text-lg">Sin resultados</div>
 </section>
 
+<div id="confirmBox" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center px-6">
+  <div class="w-full max-w-sm bg-white rounded-3xl p-6 text-center shadow-2xl">
+    <div class="text-5xl mb-3">🗑️</div>
+    <h3 class="text-xl font-extrabold text-slate-900 mb-2">¿Eliminar rutero?</h3>
+    <p class="text-base text-slate-600 mb-5">Se borrará el archivo guardado en este teléfono. Tendrás que cargarlo de nuevo.</p>
+    <button id="confirmYes" class="w-full min-h-[52px] bg-red-600 active:bg-red-700 text-white text-lg font-bold rounded-2xl mb-3">Sí, eliminar</button>
+    <button id="confirmNo" class="w-full min-h-[52px] bg-slate-200 active:bg-slate-300 text-slate-800 text-lg font-bold rounded-2xl">Cancelar</button>
+  </div>
+</div>
+
 <div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-8 z-50 hidden bg-black text-white text-base font-semibold px-5 py-3 rounded-2xl shadow-xl"></div>
 
 <script>
@@ -407,8 +417,11 @@ const menu = $('menu');
 $('menuBtn').addEventListener('click', () => menu.classList.remove('hidden'));
 $('menuClose').addEventListener('click', () => menu.classList.add('hidden'));
 menu.addEventListener('click', e => { if (e.target === menu) menu.classList.add('hidden'); });
-$('delBtn').addEventListener('click', async () => {
-  if (!confirm('¿Eliminar el rutero guardado en este teléfono?')) return;
+$('delBtn').addEventListener('click', () => $('confirmBox').classList.remove('hidden'));
+$('confirmNo').addEventListener('click', () => $('confirmBox').classList.add('hidden'));
+$('confirmBox').addEventListener('click', e => { if (e.target === $('confirmBox')) $('confirmBox').classList.add('hidden'); });
+$('confirmYes').addEventListener('click', async () => {
+  $('confirmBox').classList.add('hidden');
   try { await idbDel('rutero'); } catch (e) {}
   rows = []; clients = []; clientMap = new Map(); filtered = []; meta = {};
   $('list').innerHTML = ''; menu.classList.add('hidden');
